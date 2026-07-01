@@ -62,14 +62,23 @@ app.post('/api/open-folder', (req, res) => {
     return res.status(404).json({ error: 'Arquivo não encontrado ou caminho inválido' });
   }
 
-  // explorer.exe /select,"caminho\do\arquivo" abre a pasta e seleciona o arquivo
-  exec(`explorer.exe /select,"${filepath}"`, (err) => {
-    if (err) {
-      console.error('Erro ao abrir pasta:', err);
-      return res.status(500).json({ error: 'Falha ao abrir a pasta no Explorer' });
-    }
-    return res.json({ success: true });
+  console.log(`Abrindo pasta para o arquivo: ${filepath}`);
+
+  // Usar spawn com powershell para evitar problemas de escape de aspas ou barras invertidas no shell
+  const child = spawn('powershell.exe', [
+    '-NoProfile',
+    '-Command',
+    `Start-Process explorer.exe -ArgumentList '/select,"${filepath}"'`
+  ]);
+
+  child.on('error', (err) => {
+    console.error('Erro ao abrir pasta com spawn powershell:', err);
+    // Fallback simples caso powershell falhe
+    spawn('explorer.exe', [`/select,"${filepath}"`], { windowsVerbatimArguments: true });
   });
+
+  // Retorna sucesso de imediato para a UI
+  return res.json({ success: true });
 });
 
 // Endpoint para obter a pasta de downloads padrão
@@ -265,7 +274,7 @@ function updateYtDlp(ws) {
 }
 
 // Processa o início do download de um vídeo/áudio
-function handleStartDownload({ url, quality, format, outputFolder }) {
+function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
   if (!fs.existsSync(ytDlpPath)) {
     broadcast({ type: 'error', message: 'O executável yt-dlp.exe não está instalado. Baixe-o primeiro.' });
     return;
@@ -317,6 +326,12 @@ function handleStartDownload({ url, quality, format, outputFolder }) {
   args.push('-o', path.join(folder, '%(title)s.%(ext)s'));
   args.push('--no-playlist'); // Evitar baixar playlists inteiras por padrão
   args.push('--newline'); // Garante que o progresso seja printado linha a linha
+
+  // Passar cookies do navegador se selecionado
+  if (cookies) {
+    args.push('--cookies-from-browser', cookies);
+  }
+
   args.push(url);
 
   console.log('Executando yt-dlp com argumentos:', args.join(' '));

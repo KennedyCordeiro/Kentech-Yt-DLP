@@ -121,6 +121,24 @@
             </div>
           </div>
 
+          <!-- Cookies do Navegador -->
+          <div class="form-group">
+            <label for="cookies-select">Cookies do Navegador (Opcional - para links privados ou restritos)</label>
+            <div class="select-wrapper">
+              <i data-lucide="cookie" class="select-icon"></i>
+              <select id="cookies-select">
+                <option value="" selected>Não usar cookies (Padrão)</option>
+                <option value="chrome">Google Chrome</option>
+                <option value="edge">Microsoft Edge</option>
+                <option value="firefox">Mozilla Firefox</option>
+                <option value="brave">Brave Browser</option>
+                <option value="opera">Opera</option>
+                <option value="vivaldi">Vivaldi</option>
+              </select>
+            </div>
+            <p class="field-hint">Necessário para Instagram, Facebook, TikTok ou vídeos privados. Recomenda-se fechar o navegador escolhido antes de iniciar o download.</p>
+          </div>
+
           <!-- Botão de Download -->
           <button type="submit" id="start-download-btn" class="btn primary-btn large-btn">
             <i data-lucide="download"></i> Iniciar Download

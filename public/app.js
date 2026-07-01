@@ -23,6 +23,7 @@ const outputFolderInput = document.getElementById('output-folder');
 const formatSelect = document.getElementById('format-select');
 const qualitySelect = document.getElementById('quality-select');
 const qualityGroup = document.getElementById('quality-group');
+const cookiesSelect = document.getElementById('cookies-select');
 
 const activeDownloadsList = document.getElementById('active-downloads-list');
 const historyDownloadsList = document.getElementById('history-downloads-list');
@@ -82,7 +83,8 @@ function setupEventListeners() {
       url,
       outputFolder: folder,
       format,
-      quality
+      quality,
+      cookies: cookiesSelect.value
     });
 
     videoUrlInput.value = '';
