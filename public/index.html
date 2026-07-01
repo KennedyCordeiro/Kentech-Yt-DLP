@@ -12,6 +12,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Custom CSS -->
   <link rel="stylesheet" href="style.css">
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 <body>
   <div class="app-container">
@@ -160,6 +162,41 @@
         </div>
       </section>
 
+      <!-- Painel de Apoio (Kentech Games) -->
+      <section class="panel support-panel">
+        <div class="panel-header">
+          <i data-lucide="heart" class="panel-icon"></i>
+          <h2>Apoie o Projeto</h2>
+        </div>
+        <div class="support-content">
+          <img src="logo-kentech.png" alt="Kentech Logo" class="support-logo">
+          
+          <!-- Shopee Link -->
+          <div id="shopee-container" class="support-box" style="display: none;">
+            <h3>🛍️ Loja Shopee</h3>
+            <p>Ajude comprando através do nosso link de afiliado:</p>
+            <a id="shopee-btn" href="#" target="_blank" class="btn shopee-btn">
+              <i data-lucide="shopping-bag"></i> Ir para a Shopee
+            </a>
+          </div>
+
+          <!-- Pix Donation -->
+          <div id="pix-container" class="support-box" style="display: none;">
+            <h3>☕ Doação via Pix</h3>
+            <p>Escaneie o QR Code ou copie a chave para nos apoiar:</p>
+            <div class="qr-code-wrapper">
+              <img id="pix-qr-code" src="" alt="QR Code Pix" class="qr-code-img">
+            </div>
+            <div class="pix-key-wrapper">
+              <span id="pix-key-text" class="pix-key"></span>
+              <button id="copy-pix-btn" type="button" class="icon-btn tooltip" data-tooltip="Copiar Chave Pix">
+                <i data-lucide="copy"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Painel de Histórico (Concluídos) -->
       <section class="panel history-panel">
         <div class="panel-header">
@@ -179,6 +216,15 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Banner de Consentimento de Cookies -->
+  <div id="cookie-consent-banner" class="cookie-banner" style="display: none;">
+    <div class="cookie-banner-content">
+      <i data-lucide="cookie" class="cookie-banner-icon"></i>
+      <p>Nós utilizamos o cache local (LocalStorage) para salvar de forma segura o seu histórico de downloads localmente e para obter cookies de autenticação quando você solicitar. Seus dados nunca saem da sua máquina.</p>
+    </div>
+    <button id="accept-cookies-btn" class="btn primary-btn small-btn">Entendido</button>
   </div>
 
   <!-- Toast Container para Notificações -->

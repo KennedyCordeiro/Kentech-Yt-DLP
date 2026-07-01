@@ -17,14 +17,42 @@ const PORT = process.env.PORT || 3000;
 // Diretórios e Caminhos do Projeto
 const projectDir = __dirname;
 const binDir = path.join(projectDir, 'bin');
-const ytDlpPath = path.join(binDir, 'yt-dlp.exe');
-const historyPath = path.join(projectDir, 'history.json');
+
+// Detecção de plataforma para preparar para rodar em nuvem (Render, Railway, Linux, macOS, Windows)
+const isWindows = process.platform === 'win32';
+const ytDlpFilename = isWindows ? 'yt-dlp.exe' : 'yt-dlp';
+const ytDlpPath = path.join(binDir, ytDlpFilename);
 const defaultDownloadsDir = path.join(os.homedir(), 'Downloads');
 
 // Criar diretório bin se não existir
 if (!fs.existsSync(binDir)) {
   fs.mkdirSync(binDir, { recursive: true });
 }
+
+// Carregar variáveis do arquivo .env manualmente
+function loadEnv() {
+  const envPath = path.join(projectDir, '.env');
+  const env = {};
+  if (fs.existsSync(envPath)) {
+    try {
+      const content = fs.readFileSync(envPath, 'utf8');
+      content.split('\n').forEach(line => {
+        const parts = line.trim().split('=');
+        if (parts.length >= 2) {
+          const key = parts[0].trim();
+          const value = parts.slice(1).join('=').trim();
+          env[key] = value;
+        }
+      });
+    } catch(e) {
+      console.error('Erro ao ler .env:', e);
+    }
+  }
+  return env;
+}
+const envVars = loadEnv();
+const shopeeLink = envVars.SHOPEE_AFF_LINK || '';
+const pixCode = envVars.PIX_CODE || '';
 
 // Pasta pública para o frontend
 app.use(express.static(path.join(projectDir, 'public')));
@@ -33,29 +61,7 @@ app.use(express.json());
 // Armazenamento em memória para downloads ativos
 const activeDownloads = {};
 
-// Carregar histórico persistente
-function loadHistory() {
-  try {
-    if (fs.existsSync(historyPath)) {
-      const data = fs.readFileSync(historyPath, 'utf8');
-      return JSON.parse(data);
-    }
-  } catch (err) {
-    console.error('Erro ao ler histórico:', err);
-  }
-  return [];
-}
-
-// Salvar histórico persistente
-function saveHistory(history) {
-  try {
-    fs.writeFileSync(historyPath, JSON.stringify(history, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Erro ao salvar histórico:', err);
-  }
-}
-
-// Endpoint para abrir a pasta do arquivo no Explorer
+// Endpoint para abrir a pasta do arquivo no Explorer/Finder/Nautilus
 app.post('/api/open-folder', (req, res) => {
   const { filepath } = req.body;
   if (!filepath || !fs.existsSync(filepath)) {
@@ -63,19 +69,26 @@ app.post('/api/open-folder', (req, res) => {
   }
 
   console.log(`Abrindo pasta para o arquivo: ${filepath}`);
+  const dir = path.dirname(filepath);
 
-  // Usar spawn com powershell para evitar problemas de escape de aspas ou barras invertidas no shell
-  const child = spawn('powershell.exe', [
-    '-NoProfile',
-    '-Command',
-    `Start-Process explorer.exe -ArgumentList '/select,"${filepath}"'`
-  ]);
-
-  child.on('error', (err) => {
-    console.error('Erro ao abrir pasta com spawn powershell:', err);
-    // Fallback simples caso powershell falhe
-    spawn('explorer.exe', [`/select,"${filepath}"`], { windowsVerbatimArguments: true });
-  });
+  if (process.platform === 'win32') {
+    // Windows: Abre selecionando o arquivo em primeiro plano usando o PowerShell (Start-Process)
+    const child = spawn('powershell.exe', [
+      '-NoProfile',
+      '-Command',
+      `Start-Process explorer.exe -ArgumentList '/select,"${filepath}"'`
+    ]);
+    child.on('error', (err) => {
+      console.error('Erro ao abrir pasta com spawn powershell:', err);
+      spawn('explorer.exe', [`/select,"${filepath}"`], { windowsVerbatimArguments: true });
+    });
+  } else if (process.platform === 'darwin') {
+    // macOS: Abre revelando o arquivo no Finder
+    exec(`open -R "${filepath}"`);
+  } else {
+    // Linux: Abre a pasta no gerenciador de arquivos padrão (por exemplo, Nautilus)
+    exec(`xdg-open "${dir}"`);
+  }
 
   // Retorna sucesso de imediato para a UI
   return res.json({ success: true });
@@ -84,6 +97,14 @@ app.post('/api/open-folder', (req, res) => {
 // Endpoint para obter a pasta de downloads padrão
 app.get('/api/default-folder', (req, res) => {
   res.json({ folder: defaultDownloadsDir });
+});
+
+// Endpoint para obter configurações do projeto (.env)
+app.get('/api/config', (req, res) => {
+  res.json({
+    shopeeLink,
+    pixCode
+  });
 });
 
 // Função para baixar o yt-dlp.exe oficial
@@ -95,7 +116,7 @@ function downloadYtDlp(ws) {
   }
 
   isDownloadingBinary = true;
-  const url = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
+  const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${ytDlpFilename}`;
   const tempPath = ytDlpPath + '.tmp';
 
   const sendProgress = (downloaded, total) => {
@@ -141,6 +162,9 @@ function downloadYtDlp(ws) {
             fs.unlinkSync(ytDlpPath);
           }
           fs.renameSync(tempPath, ytDlpPath);
+          if (!isWindows) {
+            fs.chmodSync(ytDlpPath, '755'); // permissão de execução no Linux/macOS
+          }
           isDownloadingBinary = false;
           broadcast({ type: 'binary-download-complete', message: 'yt-dlp instalado com sucesso!' });
           checkYtDlpStatus();
@@ -216,11 +240,10 @@ wss.on('connection', (ws) => {
   // Envia o status do yt-dlp
   checkYtDlpStatus(ws);
 
-  // Envia a lista de downloads (ativos e histórico)
+  // Envia a lista de downloads ativos
   ws.send(JSON.stringify({
     type: 'download-list',
-    active: Object.values(activeDownloads).map(d => ({ ...d, pid: undefined })),
-    history: loadHistory()
+    active: Object.values(activeDownloads).map(d => ({ ...d, pid: undefined }))
   }));
 
   ws.on('message', (message) => {
@@ -244,8 +267,7 @@ wss.on('connection', (ws) => {
           break;
 
         case 'clear-history':
-          saveHistory([]);
-          broadcast({ type: 'download-list', active: Object.values(activeDownloads).map(d => ({ ...d, pid: undefined })), history: [] });
+          // Histórico é gerenciado localmente no LocalStorage, mantido por retrocompatibilidade
           break;
       }
     } catch (err) {
@@ -493,22 +515,8 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
         downloadInfo.title = 'Vídeo Baixado';
       }
 
-      // Mover para o histórico persistente
-      const history = loadHistory();
-      // Remover do histórico se já existir um com a mesma URL/caminho para evitar duplicados
-      const cleanHistory = history.filter(item => item.filepath !== downloadInfo.filepath);
-      
-      cleanHistory.unshift({
-        id: downloadInfo.id,
-        url: downloadInfo.url,
-        title: downloadInfo.title,
-        size: downloadInfo.size,
-        filepath: downloadInfo.filepath,
-        date: new Date().toLocaleString('pt-BR'),
-        status: 'Concluído'
-      });
-      
-      saveHistory(cleanHistory);
+      // Histórico é gerenciado pelo cliente via LocalStorage
+      downloadInfo.date = new Date().toLocaleString('pt-BR');
     } else {
       // Se foi cancelado intencionalmente
       if (downloadInfo.status === 'Cancelado') {
@@ -527,8 +535,7 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
       type: 'download-complete',
       downloadId,
       download: { ...downloadInfo, pid: undefined },
-      active: Object.values(activeDownloads).map(d => ({ ...d, pid: undefined })),
-      history: loadHistory()
+      active: Object.values(activeDownloads).map(d => ({ ...d, pid: undefined }))
     });
   });
 }

@@ -59,26 +59,18 @@ ws.on('message', (message) => {
           console.log(`Sucesso! Arquivo salvo em: ${data.download.filepath}`);
           videoDownloaded = true;
           
-          // Verificar se o histórico foi gravado e se o arquivo existe
+          // Verificar se o arquivo físico existe no disco
           setTimeout(() => {
-            const historyPath = path.join(__dirname, 'history.json');
-            if (fs.existsSync(historyPath)) {
-              const history = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
-              const item = history.find(h => h.id === data.downloadId);
-              if (item && fs.existsSync(item.filepath)) {
-                console.log('--- TESTE CONCLUÍDO COM SUCESSO! ---');
-                // Limpar arquivo de teste para não encher o disco
-                try {
-                  fs.unlinkSync(item.filepath);
-                  console.log('Arquivo de teste removido para limpeza.');
-                } catch(e) {}
-                process.exit(0);
-              } else {
-                console.error('Erro: Arquivo não encontrado ou histórico não atualizado corretamente.');
-                process.exit(1);
-              }
+            if (fs.existsSync(data.download.filepath)) {
+              console.log('--- TESTE CONCLUÍDO COM SUCESSO! ---');
+              // Limpar arquivo de teste para não encher o disco
+              try {
+                fs.unlinkSync(data.download.filepath);
+                console.log('Arquivo de teste removido para limpeza.');
+              } catch(e) {}
+              process.exit(0);
             } else {
-              console.error('Erro: history.json não foi criado.');
+              console.error('Erro: Arquivo baixado não encontrado no disco.');
               process.exit(1);
             }
           }, 1000);

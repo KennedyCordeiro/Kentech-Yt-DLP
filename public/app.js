@@ -30,11 +30,21 @@ const historyDownloadsList = document.getElementById('history-downloads-list');
 const clearHistoryBtn = document.getElementById('clear-history-btn');
 const toastContainer = document.getElementById('toast-container');
 
+const cookieConsentBanner = document.getElementById('cookie-consent-banner');
+const acceptCookiesBtn = document.getElementById('accept-cookies-btn');
+const copyPixBtn = document.getElementById('copy-pix-btn');
+
 // Inicialização
 document.addEventListener('DOMContentLoaded', () => {
   connectWebSocket();
   fetchDefaultFolder();
+  fetchConfig();
+  checkCookieConsent();
   setupEventListeners();
+  
+  // Carregar histórico local
+  downloadHistory = loadHistoryFromStorage();
+  renderHistory();
 });
 
 // Buscar pasta de download padrão da API
@@ -47,6 +57,61 @@ async function fetchDefaultFolder() {
     }
   } catch (err) {
     console.error('Erro ao obter pasta padrão:', err);
+  }
+}
+
+// Buscar configurações (Shopee e Pix) da API
+async function fetchConfig() {
+  try {
+    const res = await fetch('/api/config');
+    const data = await res.json();
+    
+    // Configurar link da Shopee
+    if (data.shopeeLink) {
+      document.getElementById('shopee-btn').href = data.shopeeLink;
+      document.getElementById('shopee-container').style.display = 'block';
+    }
+    
+    // Configurar dados do Pix
+    if (data.pixCode) {
+      const pixKeyText = document.getElementById('pix-key-text');
+      pixKeyText.textContent = data.pixCode;
+      pixKeyText.title = data.pixCode;
+      
+      const qrCodeImg = document.getElementById('pix-qr-code');
+      qrCodeImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(data.pixCode)}`;
+      
+      document.getElementById('pix-container').style.display = 'block';
+    }
+  } catch (err) {
+    console.error('Erro ao obter configurações de apoio:', err);
+  }
+}
+
+// Banner de cookies
+function checkCookieConsent() {
+  const accepted = localStorage.getItem('cookies_accepted');
+  if (!accepted) {
+    cookieConsentBanner.style.display = 'flex';
+  }
+}
+
+// Funções de Histórico no LocalStorage
+function loadHistoryFromStorage() {
+  try {
+    const data = localStorage.getItem('yt_dlp_history');
+    return data ? JSON.parse(data) : [];
+  } catch (err) {
+    console.error('Erro ao ler histórico do cache:', err);
+    return [];
+  }
+}
+
+function saveHistoryToStorage(history) {
+  try {
+    localStorage.setItem('yt_dlp_history', JSON.stringify(history));
+  } catch (err) {
+    console.error('Erro ao salvar histórico no cache:', err);
   }
 }
 
@@ -101,10 +166,31 @@ function setupEventListeners() {
     sendWebSocketMessage({ type: 'update-binary' });
   });
 
-  // Botão para limpar histórico
+  // Botão para limpar histórico localmente
   clearHistoryBtn.addEventListener('click', () => {
     if (confirm('Deseja realmente limpar o histórico de downloads salvos?')) {
-      sendWebSocketMessage({ type: 'clear-history' });
+      downloadHistory = [];
+      saveHistoryToStorage(downloadHistory);
+      renderHistory();
+      showToast('Histórico limpo!', 'success');
+    }
+  });
+
+  // Botão de consentimento de cookies
+  acceptCookiesBtn.addEventListener('click', () => {
+    localStorage.setItem('cookies_accepted', 'true');
+    cookieConsentBanner.style.display = 'none';
+  });
+
+  // Botão de copiar chave Pix
+  copyPixBtn.addEventListener('click', () => {
+    const key = document.getElementById('pix-key-text').textContent;
+    if (key) {
+      navigator.clipboard.writeText(key).then(() => {
+        showToast('Chave Pix copiada para a área de transferência!', 'success');
+      }).catch(() => {
+        showToast('Erro ao copiar chave Pix. Copie manualmente.', 'warning');
+      });
     }
   });
 }
@@ -190,9 +276,7 @@ function handleServerMessage(data) {
       data.active.forEach(d => {
         activeDownloads[d.id] = d;
       });
-      downloadHistory = data.history;
       renderActiveDownloads();
-      renderHistory();
       break;
 
     case 'download-start':
@@ -209,6 +293,21 @@ function handleServerMessage(data) {
       // Mostrar mensagem de conclusão
       if (data.download.status === 'Concluído') {
         showToast(`Download concluído: "${data.download.title}"`, 'success');
+        
+        // Adicionar ao histórico local do LocalStorage
+        downloadHistory = loadHistoryFromStorage();
+        // Evitar duplicados no histórico local
+        downloadHistory = downloadHistory.filter(item => item.filepath !== data.download.filepath);
+        downloadHistory.unshift({
+          id: data.download.id,
+          url: data.download.url,
+          title: data.download.title,
+          size: data.download.size,
+          filepath: data.download.filepath,
+          date: data.download.date || new Date().toLocaleString('pt-BR'),
+          status: 'Concluído'
+        });
+        saveHistoryToStorage(downloadHistory);
       } else if (data.download.status === 'Cancelado') {
         showToast('Download cancelado pelo usuário.', 'warning');
       } else {
@@ -217,7 +316,6 @@ function handleServerMessage(data) {
       
       // Remover dos ativos e atualizar histórico
       delete activeDownloads[data.downloadId];
-      downloadHistory = data.history;
       renderActiveDownloads();
       renderHistory();
       break;
