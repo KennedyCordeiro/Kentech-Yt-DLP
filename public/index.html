@@ -1,178 +1,73 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kentech YT-DLP GUI</title>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <!-- Lucide Icons CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css">
-  <!-- Favicon -->
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-</head>
-<body>
-  <div class="app-container">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="logo-area">
-        <i data-lucide="download-cloud" class="logo-icon"></i>
-        <div>
-          <h1>Kentech <span class="gradient-text">YT-DLP GUI</span></h1>
-          <p class="subtitle">Baixe vídeos e áudios com facilidade e alta qualidade</p>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kentech YT-DLP GUI</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet" />
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css" />
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- Header -->
+      <header class="app-header">
+        <div class="logo-area">
+          <i data-lucide="download-cloud" class="logo-icon"></i>
+          <div>
+            <h1>Kentech <span class="gradient-text">YT-DLP GUI</span></h1>
+            <p class="subtitle">
+              Baixe vídeos e áudios com facilidade e alta qualidade
+            </p>
+          </div>
         </div>
-      </div>
-      
-      <!-- Status do yt-dlp -->
-      <div id="yt-dlp-status-card" class="status-card loading">
-        <span class="status-indicator"></span>
-        <span id="yt-dlp-status-text">Verificando yt-dlp...</span>
-        <button id="update-yt-dlp-btn" class="icon-btn tooltip" data-tooltip="Atualizar yt-dlp" style="display: none;">
-          <i data-lucide="refresh-cw"></i>
-        </button>
-      </div>
-    </header>
 
-    <!-- Notificação de Download de Binário se faltar -->
-    <div id="binary-download-banner" class="banner" style="display: none;">
-      <div class="banner-content">
-        <i data-lucide="alert-triangle" class="banner-icon"></i>
-        <div>
-          <h3>Componente yt-dlp.exe Ausente</h3>
-          <p>O executável yt-dlp.exe é necessário para realizar os downloads. Deseja baixar agora?</p>
-        </div>
-      </div>
-      <div class="banner-actions">
-        <button id="download-binary-btn" class="btn primary-btn small-btn">
-          <i data-lucide="download"></i> Instalar yt-dlp.exe
-        </button>
-      </div>
-    </div>
-
-    <!-- Progresso do download do Binário -->
-    <div id="binary-progress-container" class="binary-progress-box" style="display: none;">
-      <div class="progress-info">
-        <span>Instalando yt-dlp.exe...</span>
-        <span id="binary-progress-percent">0%</span>
-      </div>
-      <div class="progress-bar-bg">
-        <div id="binary-progress-fill" class="progress-bar-fill" style="width: 0%;"></div>
-      </div>
-      <p class="progress-subtext" id="binary-progress-details">Baixando do repositório oficial...</p>
-    </div>
-
-    <!-- Main Grid Layout -->
-    <main class="main-content">
-      <!-- Painel de Download -->
-      <section class="panel download-panel">
-        <div class="panel-header">
-          <i data-lucide="plus-circle" class="panel-icon"></i>
-          <h2>Novo Download</h2>
-        </div>
-        
-        <form id="download-form" class="download-form">
-          <!-- Campo URL -->
-          <div class="form-group">
-            <label for="video-url">Link do Vídeo ou Playlist</label>
-            <div class="input-wrapper">
-              <i data-lucide="link" class="input-icon"></i>
-              <input type="url" id="video-url" placeholder="Cole o link do YouTube, Vimeo, TikTok, etc..." required>
-            </div>
-          </div>
-
-          <!-- Pasta de Destino -->
-          <div class="form-group">
-            <label for="output-folder">Salvar em (Pasta no Computador)</label>
-            <div class="input-wrapper">
-              <i data-lucide="folder" class="input-icon"></i>
-              <input type="text" id="output-folder" placeholder="Caminho da pasta no sistema..." required>
-            </div>
-            <p class="field-hint">Padrão: Sua pasta de Downloads do Windows.</p>
-          </div>
-
-          <!-- Configurações de Formato e Qualidade -->
-          <div class="form-row">
-            <div class="form-group col">
-              <label for="format-select">Formato</label>
-              <div class="select-wrapper">
-                <i data-lucide="file-video" class="select-icon"></i>
-                <select id="format-select">
-                  <option value="mp4" selected>Vídeo MP4 (Recomendado)</option>
-                  <option value="mkv">Vídeo MKV</option>
-                  <option value="mp3">Áudio MP3 (Música)</option>
-                  <option value="m4a">Áudio M4A (Música leve)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-group col" id="quality-group">
-              <label for="quality-select">Qualidade Máxima</label>
-              <div class="select-wrapper">
-                <i data-lucide="sliders" class="select-icon"></i>
-                <select id="quality-select">
-                  <option value="best" selected>Melhor Disponível</option>
-                  <option value="1080p">1080p (Full HD)</option>
-                  <option value="720p">720p (HD)</option>
-                  <option value="480p">480p (SD)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Cookies do Navegador -->
-          <div class="form-group">
-            <label for="cookies-select">Cookies do Navegador (Opcional - para links privados ou restritos)</label>
-            <div class="select-wrapper">
-              <i data-lucide="cookie" class="select-icon"></i>
-              <select id="cookies-select">
-                <option value="" selected>Não usar cookies (Padrão)</option>
-                <option value="chrome">Google Chrome</option>
-                <option value="edge">Microsoft Edge</option>
-                <option value="firefox">Mozilla Firefox</option>
-                <option value="brave">Brave Browser</option>
-                <option value="opera">Opera</option>
-                <option value="vivaldi">Vivaldi</option>
-              </select>
-            </div>
-            <p class="field-hint">Necessário para Instagram, Facebook, TikTok ou vídeos privados. Recomenda-se fechar o navegador escolhido antes de iniciar o download.</p>
-          </div>
-
-          <!-- Botão de Download -->
-          <button type="submit" id="start-download-btn" class="btn primary-btn large-btn">
-            <i data-lucide="download"></i> Iniciar Download
+        <!-- Status do yt-dlp -->
+        <div id="yt-dlp-status-card" class="status-card loading">
+          <span class="status-indicator"></span>
+          <span id="yt-dlp-status-text">Verificando yt-dlp...</span>
+          <button
+            id="update-yt-dlp-btn"
+            class="icon-btn tooltip"
+            data-tooltip="Atualizar yt-dlp"
+            style="display: none">
+            <i data-lucide="refresh-cw"></i>
           </button>
-        </form>
-      </section>
-
-      <!-- Painel de Downloads Ativos -->
-      <section class="panel active-panel">
-        <div class="panel-header">
-          <i data-lucide="play-circle" class="panel-icon"></i>
-          <h2>Downloads em Andamento</h2>
         </div>
-        <div id="active-downloads-list" class="downloads-list">
-          <div class="empty-state">
-            <i data-lucide="inbox" class="empty-icon"></i>
-            <p>Nenhum download em andamento</p>
-          </div>
-        </div>
-      </section>
+      </header>
 
       <!-- Painel de Apoio (Kentech Games) -->
       <section class="panel support-panel">
-        <div class="panel-header">
-          <i data-lucide="heart" class="panel-icon"></i>
-          <h2>Apoie o Projeto</h2>
+        <div class="support-header-area">
+          <div class="logo-area">
+            <i data-lucide="heart" class="logo-icon heart-glow"></i>
+            <div>
+              <h2>Apoie o <span class="gradient-text">Projeto</span></h2>
+              <p class="subtitle">
+                Ajude a manter a ferramenta online, rápida e gratuita
+              </p>
+            </div>
+          </div>
+          <div class="store-badge">
+            <img
+              src="logo-kentech.png"
+              alt="Kentech Store Logo"
+              class="store-logo-header" />
+          </div>
         </div>
-        <div class="support-content">
-          <img src="logo-kentech.png" alt="Kentech Logo" class="support-logo">
-          
+
+        <div class="support-body-area">
           <!-- Shopee Link -->
-          <div id="shopee-container" class="support-box" style="display: none;">
+          <div id="shopee-container" class="support-box">
             <h3>🛍️ Loja Shopee</h3>
             <p>Ajude comprando através do nosso link de afiliado:</p>
             <a id="shopee-btn" href="#" target="_blank" class="btn shopee-btn">
@@ -181,56 +76,233 @@
           </div>
 
           <!-- Pix Donation -->
-          <div id="pix-container" class="support-box" style="display: none;">
+          <div id="pix-container" class="support-box" style="display: none">
             <h3>☕ Doação via Pix</h3>
             <p>Escaneie o QR Code ou copie a chave para nos apoiar:</p>
             <div class="qr-code-wrapper">
-              <img id="pix-qr-code" src="" alt="QR Code Pix" class="qr-code-img">
-            </div>
-            <div class="pix-key-wrapper">
-              <span id="pix-key-text" class="pix-key"></span>
-              <button id="copy-pix-btn" type="button" class="icon-btn tooltip" data-tooltip="Copiar Chave Pix">
-                <i data-lucide="copy"></i>
-              </button>
+              <img
+                id="pix-qr-code"
+                src=""
+                alt="QR Code Pix"
+                class="qr-code-img" />
+              <div class="pix-key-wrapper">
+                <span id="pix-key-text" class="pix-key"></span>
+                <button
+                  id="copy-pix-btn"
+                  type="button"
+                  class="icon-btn tooltip"
+                  data-tooltip="Copiar Chave Pix">
+                  <i data-lucide="copy"></i>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </section>
-
-      <!-- Painel de Histórico (Concluídos) -->
-      <section class="panel history-panel">
-        <div class="panel-header">
-          <div class="panel-title-group">
-            <i data-lucide="history" class="panel-icon"></i>
-            <h2>Histórico de Downloads</h2>
+      <!-- Notificação de Download de Binário se faltar -->
+      <div id="binary-download-banner" class="banner" style="display: none">
+        <div class="banner-content">
+          <i data-lucide="alert-triangle" class="banner-icon"></i>
+          <div>
+            <h3>Componente yt-dlp.exe Ausente</h3>
+            <p>
+              O executável yt-dlp.exe é necessário para realizar os downloads.
+              Deseja baixar agora?
+            </p>
           </div>
-          <button id="clear-history-btn" class="btn text-btn danger-text-btn" style="display: none;">
-            <i data-lucide="trash-2"></i> Limpar Histórico
+        </div>
+        <div class="banner-actions">
+          <button id="download-binary-btn" class="btn primary-btn small-btn">
+            <i data-lucide="download"></i> Instalar yt-dlp.exe
           </button>
         </div>
-        <div id="history-downloads-list" class="downloads-list">
-          <div class="empty-state">
-            <i data-lucide="clock" class="empty-icon"></i>
-            <p>Seu histórico de downloads está vazio</p>
-          </div>
+      </div>
+
+      <!-- Progresso do download do Binário -->
+      <div
+        id="binary-progress-container"
+        class="binary-progress-box"
+        style="display: none">
+        <div class="progress-info">
+          <span>Instalando yt-dlp.exe...</span>
+          <span id="binary-progress-percent">0%</span>
         </div>
-      </section>
-    </main>
-  </div>
+        <div class="progress-bar-bg">
+          <div
+            id="binary-progress-fill"
+            class="progress-bar-fill"
+            style="width: 0%"></div>
+        </div>
+        <p class="progress-subtext" id="binary-progress-details">
+          Baixando do repositório oficial...
+        </p>
+      </div>
 
-  <!-- Banner de Consentimento de Cookies -->
-  <div id="cookie-consent-banner" class="cookie-banner" style="display: none;">
-    <div class="cookie-banner-content">
-      <i data-lucide="cookie" class="cookie-banner-icon"></i>
-      <p>Nós utilizamos o cache local (LocalStorage) para salvar de forma segura o seu histórico de downloads localmente e para obter cookies de autenticação quando você solicitar. Seus dados nunca saem da sua máquina.</p>
+      <!-- Main Grid Layout -->
+      <main class="main-content">
+        <!-- Painel de Download -->
+        <section class="panel download-panel">
+          <div class="panel-header">
+            <i data-lucide="plus-circle" class="panel-icon"></i>
+            <h2>Novo Download</h2>
+          </div>
+
+          <form id="download-form" class="download-form">
+            <!-- Campo URL -->
+            <div class="form-group">
+              <label for="video-url">Link do Vídeo ou Playlist</label>
+              <div class="input-wrapper">
+                <i data-lucide="link" class="input-icon"></i>
+                <input
+                  type="url"
+                  id="video-url"
+                  placeholder="Cole o link do YouTube, Vimeo, TikTok, etc..."
+                  required />
+              </div>
+            </div>
+
+            <!-- Pasta de Destino -->
+            <div class="form-group">
+              <label for="output-folder">Salvar em (Pasta no Computador)</label>
+              <div class="input-wrapper">
+                <i data-lucide="folder" class="input-icon"></i>
+                <input
+                  type="text"
+                  id="output-folder"
+                  placeholder="Caminho da pasta no sistema..."
+                  required />
+              </div>
+              <p class="field-hint">
+                Padrão: Sua pasta de Downloads do Windows.
+              </p>
+            </div>
+
+            <!-- Configurações de Formato e Qualidade -->
+            <div class="form-row">
+              <div class="form-group col">
+                <label for="format-select">Formato</label>
+                <div class="select-wrapper">
+                  <i data-lucide="file-video" class="select-icon"></i>
+                  <select id="format-select">
+                    <option value="mp4" selected>
+                      Vídeo MP4 (Recomendado)
+                    </option>
+                    <option value="mkv">Vídeo MKV</option>
+                    <option value="mp3">Áudio MP3 (Música)</option>
+                    <option value="m4a">Áudio M4A (Música leve)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group col" id="quality-group">
+                <label for="quality-select">Qualidade Máxima</label>
+                <div class="select-wrapper">
+                  <i data-lucide="sliders" class="select-icon"></i>
+                  <select id="quality-select">
+                    <option value="best" selected>Melhor Disponível</option>
+                    <option value="1080p">1080p (Full HD)</option>
+                    <option value="720p">720p (HD)</option>
+                    <option value="480p">480p (SD)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cookies do Navegador -->
+            <div class="form-group">
+              <label for="cookies-select"
+                >Cookies do Navegador (Opcional - para links privados ou
+                restritos)</label
+              >
+              <div class="select-wrapper">
+                <i data-lucide="cookie" class="select-icon"></i>
+                <select id="cookies-select">
+                  <option value="" selected>Não usar cookies (Padrão)</option>
+                  <option value="chrome">Google Chrome</option>
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="firefox">Mozilla Firefox</option>
+                  <option value="brave">Brave Browser</option>
+                  <option value="opera">Opera</option>
+                  <option value="vivaldi">Vivaldi</option>
+                </select>
+              </div>
+              <p class="field-hint">
+                Necessário para Instagram, Facebook, TikTok ou vídeos privados.
+                Recomenda-se fechar o navegador escolhido antes de iniciar o
+                download.
+              </p>
+            </div>
+
+            <!-- Botão de Download -->
+            <button
+              type="submit"
+              id="start-download-btn"
+              class="btn primary-btn large-btn">
+              <i data-lucide="download"></i> Iniciar Download
+            </button>
+          </form>
+        </section>
+
+        <!-- Painel de Downloads Ativos -->
+        <section class="panel active-panel">
+          <div class="panel-header">
+            <i data-lucide="play-circle" class="panel-icon"></i>
+            <h2>Downloads em Andamento</h2>
+          </div>
+          <div id="active-downloads-list" class="downloads-list">
+            <div class="empty-state">
+              <i data-lucide="inbox" class="empty-icon"></i>
+              <p>Nenhum download em andamento</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Painel de Apoio (Kentech Games) -->
+
+        <!-- Painel de Histórico (Concluídos) -->
+        <section class="panel history-panel">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <i data-lucide="history" class="panel-icon"></i>
+              <h2>Histórico de Downloads</h2>
+            </div>
+            <button
+              id="clear-history-btn"
+              class="btn text-btn danger-text-btn"
+              style="display: none">
+              <i data-lucide="trash-2"></i> Limpar Histórico
+            </button>
+          </div>
+          <div id="history-downloads-list" class="downloads-list">
+            <div class="empty-state">
+              <i data-lucide="clock" class="empty-icon"></i>
+              <p>Seu histórico de downloads está vazio</p>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-    <button id="accept-cookies-btn" class="btn primary-btn small-btn">Entendido</button>
-  </div>
 
-  <!-- Toast Container para Notificações -->
-  <div id="toast-container" class="toast-container"></div>
+    <!-- Banner de Consentimento de Cookies -->
+    <div id="cookie-consent-banner" class="cookie-banner" style="display: none">
+      <div class="cookie-banner-content">
+        <i data-lucide="cookie" class="cookie-banner-icon"></i>
+        <p>
+          Nós utilizamos o cache local (LocalStorage) para salvar de forma
+          segura o seu histórico de downloads localmente e para obter cookies de
+          autenticação quando você solicitar. Seus dados nunca saem da sua
+          máquina.
+        </p>
+      </div>
+      <button id="accept-cookies-btn" class="btn primary-btn small-btn">
+        Entendido
+      </button>
+    </div>
 
-  <!-- Script Principal -->
-  <script src="app.js"></script>
-</body>
+    <!-- Toast Container para Notificações -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Script Principal -->
+    <script src="app.js"></script>
+  </body>
 </html>
