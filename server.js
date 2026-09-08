@@ -296,7 +296,7 @@ function updateYtDlp(ws) {
 }
 
 // Processa o início do download de um vídeo/áudio
-function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
+function handleStartDownload({ url, quality, format, outputFolder, cookies, isPlaylist }) {
   if (!fs.existsSync(ytDlpPath)) {
     broadcast({ type: 'error', message: 'O executável yt-dlp.exe não está instalado. Baixe-o primeiro.' });
     return;
@@ -319,23 +319,34 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
     args.push('--ffmpeg-location', ffmpegDir);
   }
 
+  // Runtime JavaScript (Node.js) para solucionar desafios criptográficos (n-sig/player) do YouTube e YouTube Music
+  args.push('--js-runtimes', `node:${process.execPath}`);
+
+  // Habilita extração com clientes web padrão e web_music para garantir que formatos de áudio do YT Music estejam disponíveis
+  args.push('--extractor-args', 'youtube:player_client=default,web_music');
+
+  // Embutir metadados completos (título, artista, álbum, ano) e capa oficial (thumbnail)
+  args.push('--embed-metadata', '--embed-thumbnail');
+
   // Configurar formato e qualidade
   if (format === 'mp3') {
-    // Áudio apenas
-    args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0');
+    // Áudio apenas MP3 com fallback robusto ba/b (baixa melhor áudio ou melhor stream e converte via FFmpeg)
+    args.push('-x', '--audio-format', 'mp3', '--audio-quality', '0', '-f', 'ba/b');
+    // Forçar ID3v2.3 para que o Windows Explorer, Groove e reprodutores exibam capa e tags corretamente
+    args.push('--postprocessor-args', 'ffmpeg:-id3v2_version 3');
   } else if (format === 'm4a') {
-    // Áudio apenas m4a
-    args.push('-x', '--audio-format', 'm4a');
+    // Áudio apenas m4a com fallback robusto ba/b
+    args.push('-x', '--audio-format', 'm4a', '-f', 'ba/b');
   } else {
-    // Vídeo
+    // Vídeo com fallbacks seguros para evitar erro de formato indisponível
     if (quality === 'best') {
       args.push('-f', 'bv*+ba/b');
     } else if (quality === '1080p') {
-      args.push('-f', 'bv*[height<=1080]+ba/b*[height<=1080]');
+      args.push('-f', 'bv*[height<=1080]+ba/b*[height<=1080]/bv*+ba/b');
     } else if (quality === '720p') {
-      args.push('-f', 'bv*[height<=720]+ba/b*[height<=720]');
+      args.push('-f', 'bv*[height<=720]+ba/b*[height<=720]/bv*+ba/b');
     } else if (quality === '480p') {
-      args.push('-f', 'bv*[height<=480]+ba/b*[height<=480]');
+      args.push('-f', 'bv*[height<=480]+ba/b*[height<=480]/bv*+ba/b');
     }
     
     // Remuxar para o container selecionado (mp4 ou mkv)
@@ -344,9 +355,18 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
     }
   }
 
-  // Template de saída (Salvar com o nome original do vídeo na pasta selecionada)
-  args.push('-o', path.join(folder, '%(title)s.%(ext)s'));
-  args.push('--no-playlist'); // Evitar baixar playlists inteiras por padrão
+  // Tratamento de Playlist ou Vídeo Individual
+  if (isPlaylist) {
+    args.push('--yes-playlist');
+    // Ignorar erros em faixas individuais inacessíveis na playlist para não abortar o restante
+    args.push('--ignore-errors', '--no-abort-on-error');
+    // Salvar em subpasta nomeada com o título da playlist
+    args.push('-o', path.join(folder, '%(playlist_title,playlist)s', '%(playlist_index)s - %(title)s.%(ext)s'));
+  } else {
+    args.push('--no-playlist');
+    args.push('-o', path.join(folder, '%(title)s.%(ext)s'));
+  }
+
   args.push('--newline'); // Garante que o progresso seja printado linha a linha
 
   // Passar cookies do navegador se selecionado
@@ -388,6 +408,9 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
   const alreadyDownloadedRegex = /\[download\]\s+(.+)\s+has\s+already\s+been\s+downloaded/;
   // Regex para fusão de vídeo/áudio ou processamento do FFmpeg
   const ffmpegRegex = /\[(Merger|ExtractAudio|VideoConvertor)\]/;
+  // Regex para nome e contagem de itens de playlist
+  const playlistNameRegex = /\[download\]\s+Downloading\s+playlist:\s+(.+)/i;
+  const playlistItemRegex = /\[download\]\s+Downloading\s+(?:item|video)\s+([0-9]+)\s+of\s+([0-9]+)/i;
 
   child.stdout.on('data', (data) => {
     const lines = data.toString().split('\n');
@@ -403,6 +426,21 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
       // Envia log cru para os clientes se necessário (para depuração avançada)
       broadcast({ type: 'download-log', downloadId, log: line });
 
+      // Verificar se é início de playlist
+      const plNameMatch = line.match(playlistNameRegex);
+      if (plNameMatch) {
+        activeDownloads[downloadId].title = `Playlist: ${plNameMatch[1].trim()}`;
+        activeDownloads[downloadId].status = 'Baixando Playlist';
+        updated = true;
+      }
+
+      // Verificar item de playlist
+      const plItemMatch = line.match(playlistItemRegex);
+      if (plItemMatch) {
+        activeDownloads[downloadId].status = `Baixando faixa ${plItemMatch[1]} de ${plItemMatch[2]}`;
+        updated = true;
+      }
+
       // Verificar progresso de download
       const progMatch = line.match(progressRegex);
       if (progMatch) {
@@ -410,7 +448,9 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
         activeDownloads[downloadId].size = progMatch[2].trim();
         activeDownloads[downloadId].speed = progMatch[3].trim();
         activeDownloads[downloadId].eta = progMatch[4].trim();
-        activeDownloads[downloadId].status = 'Baixando';
+        if (!activeDownloads[downloadId].status.startsWith('Baixando faixa')) {
+          activeDownloads[downloadId].status = 'Baixando';
+        }
         updated = true;
       }
 
@@ -454,6 +494,28 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
         activeDownloads[downloadId].filepath = fullPath;
         activeDownloads[downloadId].title = path.basename(fullPath, path.extname(fullPath));
         activeDownloads[downloadId].status = 'Finalizando';
+        activeDownloads[downloadId].percent = 99;
+        updated = true;
+      }
+
+      // Verificar inserção de metadados
+      const metaMatch = line.match(/\[Metadata\]\s+Adding\s+metadata\s+to\s+"(.+)"/);
+      if (metaMatch) {
+        const fullPath = metaMatch[1].trim();
+        activeDownloads[downloadId].filepath = fullPath;
+        activeDownloads[downloadId].title = path.basename(fullPath, path.extname(fullPath));
+        activeDownloads[downloadId].status = 'Inserindo Metadados';
+        activeDownloads[downloadId].percent = 99;
+        updated = true;
+      }
+
+      // Verificar inserção de thumbnail / capa do álbum
+      const thumbMatch = line.match(/\[EmbedThumbnail\]\s+(?:ffmpeg|mutagen):\s+Adding\s+thumbnail\s+to\s+"(.+)"/);
+      if (thumbMatch) {
+        const fullPath = thumbMatch[1].trim();
+        activeDownloads[downloadId].filepath = fullPath;
+        activeDownloads[downloadId].title = path.basename(fullPath, path.extname(fullPath));
+        activeDownloads[downloadId].status = 'Inserindo Capa do Álbum';
         activeDownloads[downloadId].percent = 99;
         updated = true;
       }
@@ -509,10 +571,11 @@ function handleStartDownload({ url, quality, format, outputFolder, cookies }) {
     if (code === 0) {
       downloadInfo.percent = 100;
       downloadInfo.status = 'Concluído';
+      downloadInfo.error = null; // Limpa erros não-fatais/avisos ignorados se o processo foi concluído com êxito
       
       // Se não conseguimos capturar o título por algum motivo
       if (downloadInfo.title === 'Obtendo informações do vídeo...') {
-        downloadInfo.title = 'Vídeo Baixado';
+        downloadInfo.title = 'Download Concluído';
       }
 
       // Histórico é gerenciado pelo cliente via LocalStorage

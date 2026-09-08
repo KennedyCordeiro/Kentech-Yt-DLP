@@ -30,6 +30,7 @@ const formatSelect = document.getElementById("format-select");
 const qualitySelect = document.getElementById("quality-select");
 const qualityGroup = document.getElementById("quality-group");
 const cookiesSelect = document.getElementById("cookies-select");
+const playlistCheckbox = document.getElementById("playlist-checkbox");
 
 const activeDownloadsList = document.getElementById("active-downloads-list");
 const historyDownloadsList = document.getElementById("history-downloads-list");
@@ -134,6 +135,16 @@ function setupEventListeners() {
     }
   });
 
+  // Detectar links de playlist automaticamente
+  videoUrlInput.addEventListener("input", () => {
+    const val = videoUrlInput.value.trim();
+    if (val.includes("list=") || val.includes("/playlist")) {
+      if (playlistCheckbox && !playlistCheckbox.checked) {
+        playlistCheckbox.checked = true;
+      }
+    }
+  });
+
   // Submissão do formulário de download
   downloadForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -147,6 +158,7 @@ function setupEventListeners() {
     const folder = outputFolderInput.value.trim();
     const format = formatSelect.value;
     const quality = qualitySelect.value;
+    const isPlaylist = playlistCheckbox ? playlistCheckbox.checked : false;
 
     if (!url) return;
 
@@ -157,6 +169,7 @@ function setupEventListeners() {
       format,
       quality,
       cookies: cookiesSelect.value,
+      isPlaylist,
     });
 
     videoUrlInput.value = "";
